@@ -40,8 +40,6 @@ public class SkinBlocker implements ModInitializer {
     @Override
     public void onInitialize() {
         try {
-            System.out.println(configFilePath);
-            System.out.println(configFilePath.getParent());
             if (!Files.exists(configFilePath)) {
                 if (!Files.exists(configFilePath.getParent())) Files.createDirectories(configFilePath.getParent());
                 Files.writeString(configFilePath, generateConfigObject(null, null, null).toString());
@@ -61,10 +59,7 @@ public class SkinBlocker implements ModInitializer {
                                     .suggests(new BlockTypeSuggestionProvider())
                                     .executes((context) -> BlockCommand.execute(context, StringArgumentType.getString(context, "type")))));
 
-            LiteralArgumentBuilder<FabricClientCommandSource> testCmd = ClientCommandManager.literal("stest").executes(TestCommand::execute);
-
             dispatcher.register(mainCommand);
-            dispatcher.register(testCmd);
         });
 
         keyBindings.add(KeyBindingHelper.registerKeyBinding(new KeyMapping("skinblocker.block_texture", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_0, "Skin Blocker")));
