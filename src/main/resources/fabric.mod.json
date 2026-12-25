@@ -2,11 +2,9 @@
 	"schemaVersion": 1,
 	"id": "skinblocker",
 	"version": "${version}",
-	"name": "SkinBlocker",
-	"description": "Block other players' skins or usernames if you deem them inappropriate",
-	"authors": [
-		"Matthew"
-	],
+	"name": "Skin Blocker",
+	"description": "Block other players' skins or usernames if you deem them inappropriate.",
+	"authors": ["Matthew"],
 	"contact": {
 		"homepage": "https://github.com/PeakDominance/SkinBlocker/",
 		"email": "peakdominance1@gmail.com"
@@ -15,18 +13,14 @@
 	"icon": "assets/skinblocker/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": [
-			"me.peakdominance.skinblocker.SkinBlocker"
-		],
-		"modmenu": [ "me.peakdominance.skinblocker.ModMenuIntegration" ]
+		"main": ["me.peakdominance.skinblocker.SkinBlocker"],
+		"modmenu": ["me.peakdominance.skinblocker.ModMenuIntegration"]
 	},
-	"mixins": [
-		"skinblocker.mixins.json"
-	],
+	"mixins": ["skinblocker.mixins.json"],
 	"depends": {
-		"fabricloader": ">=0.18.4",
-		"minecraft": "~1.21.4",
-		"java": ">=21",
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
 		"fabric-api": "*"
 	}
 }

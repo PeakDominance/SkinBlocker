@@ -1,0 +1,18 @@
+{
+	"required": true,
+	"package": "me.peakdominance.sb.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"PlayerInfoMixin",
+		"SkullBlockEntityMixin",
+		"AbstractClientPlayerMixin",
+		"EntityRendererMixin",
+		"FontMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

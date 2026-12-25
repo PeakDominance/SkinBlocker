@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
-
 import java.io.IOException;
 import java.nio.file.Files;
 
@@ -16,7 +15,7 @@ public class BlockCommand {
         String target = StringArgumentType.getString(context, "targetUsername");
         try {
             if (type.equals("texture") || type.equals("uuid")) {
-                AbstractClientPlayer targetPlayer = context.getSource().getWorld().players().stream().filter((player) -> player.getName().getString().equalsIgnoreCase(target) || String.valueOf(player.getName().getString().toLowerCase().hashCode()).equals(target)).findFirst().orElse(null);
+                AbstractClientPlayer targetPlayer = context.getSource().getLevel().players().stream().filter((player) -> player.getName().getString().equalsIgnoreCase(target) || String.valueOf(player.getName().getString().toLowerCase().hashCode()).equals(target)).findFirst().orElse(null);
                 if (targetPlayer == null) {
                     context.getSource().sendFeedback(Component.literal("> Target not found").withStyle(ChatFormatting.RED));
                     return Command.SINGLE_SUCCESS;

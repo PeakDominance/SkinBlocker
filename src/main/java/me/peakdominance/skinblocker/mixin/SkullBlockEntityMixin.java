@@ -13,7 +13,7 @@ public class SkullBlockEntityMixin {
     @Inject(method = "getOwnerProfile", at = @At("RETURN"), cancellable = true)
     public void injected(CallbackInfoReturnable<ResolvableProfile> cir) {
         ResolvableProfile owner = cir.getReturnValue();
-        if (owner != null && SkinBlocker.blockedSkinUuids.contains(owner.gameProfile().getId().toString())) {
+        if (owner != null && SkinBlocker.blockedSkinUuids.contains(owner.partialProfile().id().toString())) {
             cir.setReturnValue(null);
         } else cir.setReturnValue(owner);
     }

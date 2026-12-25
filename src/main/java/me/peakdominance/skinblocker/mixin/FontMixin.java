@@ -8,8 +8,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
-
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -17,14 +16,14 @@ import java.util.regex.Pattern;
 
 @Mixin(Font.class)
 public class FontMixin {
-    @ModifyArg(method = "drawInternal(Ljava/lang/String;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;IIZ)I", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;renderText(Ljava/lang/String;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;IIZ)F", ordinal = 0))
-    private String injected(String string) {
-        return (Minecraft.getInstance().screen != null && Minecraft.getInstance().screen.isPauseScreen()) ? string : SkinBlocker.hashBlockedNames(string);
+    @ModifyVariable(method = "prepareText(Ljava/lang/String;FFIZI)Lnet/minecraft/client/gui/Font$PreparedText;", at = @At("HEAD"), ordinal = 0)
+    private String injected(String text) {
+        return (Minecraft.getInstance().gui.screen() != null && Minecraft.getInstance().gui.screen().isPauseScreen()) ? text : SkinBlocker.hashBlockedNames(text);
     }
 
-    @ModifyArg(method = "drawInternal(Lnet/minecraft/util/FormattedCharSequence;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;IIZ)I", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;renderText(Lnet/minecraft/util/FormattedCharSequence;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;IIZ)F", ordinal = 0))
+    @ModifyVariable(method = "prepareText(Lnet/minecraft/util/FormattedCharSequence;FFIZZI)Lnet/minecraft/client/gui/Font$PreparedText;", at = @At("HEAD"), ordinal = 0)
     private FormattedCharSequence injected(FormattedCharSequence formattedCharSequence) {
-        return (Minecraft.getInstance().screen != null && Minecraft.getInstance().screen.isPauseScreen()) ? formattedCharSequence : hashBlockedNames(formattedCharSequence);
+        return (Minecraft.getInstance().gui.screen() != null && Minecraft.getInstance().gui.screen().isPauseScreen()) ? formattedCharSequence : hashBlockedNames(formattedCharSequence);
     }
 
     @Unique
@@ -47,7 +46,8 @@ public class FontMixin {
                 int endIndex = matcher.end(matcher.groupCount());
                 if (endIndex > index+1 && index >= 0) components.subList(index+1, endIndex).clear();
                 components.set(index, Component.literal(String.valueOf(matcher.group().toLowerCase().hashCode())).withStyle(components.get(index).getStyle()));
-                matcher.appendReplacement(builder, " ");
+                builder.replace(index, endIndex, " ");
+                matcher.reset(builder);
             }
         }
         return componentsToCharSequence(components);

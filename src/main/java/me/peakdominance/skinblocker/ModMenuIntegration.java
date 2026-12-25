@@ -4,24 +4,23 @@ import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import com.terraformersmc.modmenu.gui.widget.ModMenuButtonWidget;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractScrollArea;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 
-import java.awt.Color;
+import java.awt.*;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +28,7 @@ import java.util.List;
 public class ModMenuIntegration implements ModMenuApi {
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return (ConfigScreenFactory<Screen>) screen -> new SettingsScreen(Minecraft.getInstance().screen);
+        return (ConfigScreenFactory<Screen>) screen -> new SettingsScreen(Minecraft.getInstance().gui.screen());
     }
 }
 
@@ -53,7 +52,7 @@ class SettingsScreen extends Screen {
     @Override
     public void onClose() {
         if (madeChanges) SkinBlocker.loadConfig();
-        this.minecraft.setScreen(null);
+        this.minecraft.gui.setScreen(null);
     }
 
     @Override
@@ -61,7 +60,7 @@ class SettingsScreen extends Screen {
         positionY = 35;
         Button backButton = ModMenuButtonWidget.builder(Component.literal("<- Back"), button -> {
                     if (madeChanges) SkinBlocker.loadConfig();
-                    Minecraft.getInstance().setScreen(this.parent);
+                    Minecraft.getInstance().gui.setScreen(this.parent);
                 })
                 .bounds(10, 10, 45, 20)
                 .build();
@@ -118,8 +117,6 @@ class SettingsScreen extends Screen {
                     Button addButton = ModMenuButtonWidget.builder(Component.literal("+").withStyle(ChatFormatting.GREEN), button -> {
                                 if (editBox.getValue().isBlank()) return;
                                 madeChanges = true;
-                                System.out.println("VALUE---------------");
-                                System.out.println(editBox.getValue().trim());
                                 blockedItems.addLast(editBox.getValue().trim());
                                 this.rebuildWidgets();
                             })
@@ -171,12 +168,12 @@ class SettingsScreen extends Screen {
 }
 
 class ScrollArea extends AbstractScrollArea {
-    private static final ResourceLocation SCROLLER_SPRITE = ResourceLocation.withDefaultNamespace("widget/scroller");
+    private static final Identifier SCROLLER_SPRITE = Identifier.withDefaultNamespace("widget/scroller");
     public List<Text> children;
     public List<Button> buttons;
 
     public ScrollArea(int x, int y, int width, int height) {
-        super(x, y, width, height, Component.empty());
+        super(x, y, width, height, Component.empty(), ScrollbarSettings.NO_SCROLL);
         this.children = new ArrayList<>();
         this.buttons = new ArrayList<>();
     }
@@ -192,52 +189,54 @@ class ScrollArea extends AbstractScrollArea {
     }
 
     @Override
-    protected void renderScrollbar(GuiGraphics guiGraphics) {
-        if (this.scrollbarVisible()) {
+    protected void extractScrollbar(final GuiGraphicsExtractor guiGraphics, final int mouseX, final int mouseY) {
+        if (this.visible) {
             int i = this.scrollBarX();
             int j = this.scrollerHeight();
             int k = this.scrollBarY();
-            guiGraphics.blitSprite(RenderType::guiTextured, SCROLLER_SPRITE, i, k, 6, j);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER_SPRITE, i, k, 6, j);
+
         }
     }
 
     @Override
-    protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
         context.fill(getX(), getY(), getX() + getWidth(), getHeight(), new Color((float) 0.0, (float) 0.0, (float) 0.0, (float) 0.08).getRGB());
-        context.renderOutline(getX(), getY(), getWidth(), getHeight(), new Color((float) 1, (float) 1, (float) 1, (float) 0.5).getRGB());
+        context.outline(getX(), getY(), getWidth(), getHeight(), new Color((float) 1, (float) 1, (float) 1, (float) 0.5).getRGB());
 
         for (Text child : children) {
             child.setY((int) (child.originalY - this.scrollAmount()));
-            child.renderWidget(context, mouseX, mouseY, delta);
+            child.extractWidgetRenderState(context, mouseX, mouseY, delta);
 
             if (!buttons.isEmpty()) {
                 Button childButton = buttons.get(children.indexOf(child));
                 if (childButton != null) {
                     childButton.setY(child.getY() - 5);
-                    childButton.render(context, mouseX, mouseY, delta);
+                    childButton.extractRenderState(context, mouseX, mouseY, delta);
                 }
             }
         }
-        this.renderScrollbar(context);
+        this.extractScrollbar(context, mouseX, mouseY);
         context.disableScissor();
     }
 
     @Override
-    public boolean mouseClicked(double d, double e, int i) {
+//    public boolean mouseClicked(double d, double e, int i) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.active && this.visible) {
-            boolean bl = this.isMouseOver(d, e);
+            boolean bl = this.isMouseOver(event.x(), event.y());
             if (bl) {
-                if (isValidClickButton(i)) { // checks if left click
+                if (isValidClickButton(event.buttonInfo())) { // checks if left click
                     for (Button button : buttons) {
-                        button.mouseClicked(d, e, i);
+                        button.mouseClicked(event, false);
                     }
-                } else if (i == 1) { // right click
+                } else if (event.input() == 3) { // right click
                     for (Text text : children) {
-                        text.mouseClicked(d, e, i);
+                        text.mouseClicked(event, false);
                     }
                 }
-                this.onClick(d, e);
+                this.onClick(event, false);
                 return true;
             }
         }
@@ -245,12 +244,11 @@ class ScrollArea extends AbstractScrollArea {
     }
 
     @Override
-    public void onClick(double d, double e) {
-        this.updateScrolling(d, e, 0);
+    public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
+        this.updateScrolling(event);
     }
 
-    @Override
-    protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
+    @Override protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
 }
 
 class Text extends AbstractWidget {
@@ -269,12 +267,12 @@ class Text extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double d, double e, int i) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.active && this.visible) {
-            boolean bl = this.isMouseOver(d, e);
+            boolean bl = this.isMouseOver(event.x(), event.y());
             if (bl && text.matches("https?:\\/\\/\\w+\\.?\\w+\\.\\w+\\/(?:\\w+(?:\\/\\w+)?)")) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
-                ConfirmLinkScreen.confirmLinkNow(Minecraft.getInstance().screen, text);
+                ConfirmLinkScreen.confirmLinkNow(Minecraft.getInstance().gui.screen(), URI.create(text));
                 return true;
             } else if (bl && !text.matches("https?:\\/\\/\\w+\\.?\\w+\\.\\w+\\/(?:\\w+(?:\\/\\w+)?)")) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
@@ -286,17 +284,17 @@ class Text extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(getX() - 5, getY() - 5, getX() + getWidth(), getY() + getHeight(), new Color((float) 0.0, (float) 0.0, (float) 0.0, (float) 0.08).getRGB());
-        context.renderOutline(getX() - 5, getY() - 5, getWidth() + 5, getHeight() + 5, new Color((float) 1, (float) 1, (float) 1, (float) 0.5).getRGB());
+        context.outline(getX() - 5, getY() - 5, getWidth() + 5, getHeight() + 5, new Color((float) 1, (float) 1, (float) 1, (float) 0.5).getRGB());
 
         if (this.centered) {
-            context.drawCenteredString(
+            context.centeredText(
                     Minecraft.getInstance().font,
                     Component.literal(this.text).withStyle(ChatFormatting.WHITE),
                     context.guiWidth() / 2,
                     this.getY(),
-                    200
+                    0xFFFFFFFF
             );
         } else {
             if (this.censored) {
@@ -319,19 +317,18 @@ class Text extends AbstractWidget {
         }
     }
 
-    public void renderScrollingString(GuiGraphics context, String text, int x, int y, int width) {
+    public void renderScrollingString(GuiGraphicsExtractor context, String text, int x, int y, int width) {
         int textWidth = Minecraft.getInstance().font.width(text);
         if (textWidth > width) {
             double time = (Util.getMillis() / 1000.0F) + 8;
             double r = (textWidth - width);
             double f = Math.sin((Math.PI / 2D) * Math.cos((Math.PI * 2D) * time / 25)) / (double) 2.0F + (double) 0.5F;
             context.enableScissor(x, y, x + width, y + this.getHeight());
-            context.drawString(Minecraft.getInstance().font, Component.literal(text).withStyle(ChatFormatting.WHITE), x - (int) (f * r), y, 200);
+            context.text(Minecraft.getInstance().font, Component.literal(text).withStyle(ChatFormatting.WHITE), x - (int) (f * r), y, 0xFFFFFFFF);
             context.disableScissor();
-        } else context.drawString(Minecraft.getInstance().font, Component.literal(text).withStyle(ChatFormatting.WHITE), x, y, 200);
+        } else context.text(Minecraft.getInstance().font, Component.literal(text).withStyle(ChatFormatting.WHITE), x, y, 0xFFFFFFFF);
     }
 
-    @Override
-    protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
+    @Override protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
 }
 
