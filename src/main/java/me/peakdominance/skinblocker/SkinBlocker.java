@@ -14,7 +14,9 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
@@ -37,6 +39,7 @@ public class SkinBlocker implements ModInitializer {
 	public static List<String> blockedSkinUuids = new ArrayList<>();
 	public static List<String> blockedUsernames = new ArrayList<>();
 	private static final List<KeyMapping> keyBindings = new ArrayList<>();
+	public static boolean skinsToggled = false;
 
 	@Override
 	public void onInitialize() {
@@ -62,14 +65,21 @@ public class SkinBlocker implements ModInitializer {
 
 			dispatcher.register(mainCommand);
 		});
-		KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.parse("skin-blocker"));
+		KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.parse("skinblocker"));
 		keyBindings.add(KeyMappingHelper.registerKeyMapping(new KeyMapping("skinblocker.block_texture", InputConstants.Type.KEYBOARD, InputConstants.KEY_0, CATEGORY)));
 		keyBindings.add(KeyMappingHelper.registerKeyMapping(new KeyMapping("skinblocker.block_uuid", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY)));
 		keyBindings.add(KeyMappingHelper.registerKeyMapping(new KeyMapping("skinblocker.block_username", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY)));
+		keyBindings.add(KeyMappingHelper.registerKeyMapping(new KeyMapping("skinblocker.toggle_skins", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY)));
 		ClientTickEvents.START_CLIENT_TICK.register((minecraft) -> {
 			for (KeyMapping keyBinding : keyBindings) {
-				if (keyBinding.consumeClick() && minecraft.player != null && (minecraft.crosshairPickEntity instanceof Player) && (minecraft.getConnection() != null)) {
-					minecraft.player.connection.sendCommand(String.format("sblock %s %s", minecraft.crosshairPickEntity.getName().getString(), keyBinding.getName().split("_")[1]));
+				if (keyBinding.consumeClick() && minecraft.player != null && (minecraft.getConnection() != null)) {
+					if (keyBinding.getName().equals("skinblocker.toggle_skins")) {
+						skinsToggled = !skinsToggled;
+						minecraft.player.sendSystemMessage(Component.literal(String.format("> All skins toggled %s.", skinsToggled ? "off" : "on")).withStyle(skinsToggled ? ChatFormatting.RED : ChatFormatting.GREEN));
+					} else {
+						if (!(minecraft.crosshairPickEntity instanceof Player)) return;
+						minecraft.player.connection.sendCommand(String.format("sblock %s %s", minecraft.crosshairPickEntity.getName().getString(), keyBinding.getName().split("_")[1]));
+					}
 				}
 			}
 		});

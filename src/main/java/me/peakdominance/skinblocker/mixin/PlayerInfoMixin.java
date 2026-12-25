@@ -3,6 +3,7 @@ package me.peakdominance.skinblocker.mixin;
 import com.mojang.authlib.GameProfile;
 import me.peakdominance.skinblocker.PlayerInfoMixinInterface;
 import me.peakdominance.skinblocker.SkinBlocker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -35,7 +36,7 @@ public class PlayerInfoMixin implements PlayerInfoMixinInterface {
             cir.setReturnValue(skin);
             return;
         } else {
-			if (SkinBlocker.blockedSkinTextures.contains(((ClientAsset.DownloadedTexture) skin.body()).url()) || SkinBlocker.blockedSkinUuids.contains(profile.id().toString())) {
+			if (SkinBlocker.blockedSkinTextures.contains(((ClientAsset.DownloadedTexture) skin.body()).url()) || SkinBlocker.blockedSkinUuids.contains(profile.id().toString()) || (SkinBlocker.skinsToggled && Minecraft.getInstance().player != null && !profile.name().equals(Minecraft.getInstance().player.getName().getString()))) {
 				cir.setReturnValue(new PlayerSkin(
                         new ClientAsset.ResourceTexture(Identifier.parse("minecraft"), Identifier.parse("textures/entity/player/wide/steve.png")),
 						null,
